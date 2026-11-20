@@ -768,6 +768,28 @@ typedef struct odp_pool_ext_capability_t {
 		/** Maximum value of import_export.max_num parameter */
 		uint32_t max_num;
 
+		/** Native packet export and import capabilities
+		 *  (see odp_pool_ext_param_t::import_export.native)
+		 */
+		struct {
+			/** Native packet export and import support
+			 *
+			 *  When false, other capabilities in this struct are zero.
+			 */
+			odp_bool_t supported;
+
+			/** ODP header size in bytes when native packet export and import is
+			 *  enabled. Equal to or larger than pkt.odp_header_size.
+			 */
+			uint32_t odp_header_size;
+
+			/** ODP trailer size in bytes when native packet export and import is
+			 *  enabled. Equal to or larger than pkt.odp_trailer_size.
+			 */
+			uint32_t odp_trailer_size;
+
+		} native;
+
 	} import_export;
 
 	/** Buffer pool capabilities  */
@@ -1040,6 +1062,38 @@ typedef struct odp_pool_ext_param_t {
 		 *  would then own more buffers than this.
 		 */
 		uint32_t max_num;
+
+		/**
+		 * Native packet export and import parameters
+		 *
+		 * Native export (ODP_PACKET_EXPORT_NATIVE) stores native packet metadata
+		 * (see odp_packet_import()) in an implementation specific format into the ODP
+		 * header and trailer of the first packet buffer, and native import
+		 * (ODP_PACKET_IMPORT_NATIVE) restores it. The format is address independent
+		 * and self-contained: it does not refer to anything outside the ODP header
+		 * or trailer of the first buffer.
+		 *
+		 * Native metadata may be imported only into a compatible pool: a packet pool
+		 * of the same ODP implementation version, build and configuration, with equal
+		 * pkt parameters (except num_buf) and native export and import enabled.
+		 * Otherwise, results are undefined.
+		 *
+		 * Supported only with packet pools.
+		 */
+		struct {
+			/** Enable native packet export and import
+			 *
+			 *  Requires import_export.native.supported capability. When true, the ODP
+			 *  header and trailer sizes of packet buffers are provided by
+			 *  import_export.native.odp_header_size and
+			 *  import_export.native.odp_trailer_size capabilities, respectively,
+			 *  instead of pkt.odp_header_size and pkt.odp_trailer_size.
+			 *
+			 *  The default value is false.
+			 */
+			odp_bool_t enable;
+
+		} native;
 
 	} import_export;
 

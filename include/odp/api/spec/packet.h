@@ -1174,10 +1174,16 @@ odp_packet_t odp_packet_reassemble(odp_pool_t pool, odp_packet_buf_t pkt_buf[], 
  * On failure, the packet is not modified.
  * See odp_pool_ext_param_t::import_export for more details.
  *
+ * With ODP_PACKET_EXPORT_NATIVE, native packet metadata (see odp_packet_import())
+ * is stored into the ODP header and trailer of the first packet buffer, which
+ * export then preserves. ODP headers and trailers of other buffers are undefined
+ * as without the flag. The call fails if the pool was not created with
+ * odp_pool_ext_param_t::import_export.native.enable set.
+ *
  * @param      pkt      Packet
  * @param[out] desc     Descriptor array for output
  * @param      num      Number of elements in 'desc'
- * @param      flags    Export flags. Must be zero.
+ * @param      flags    Export flags: 0 or ODP_PACKET_EXPORT_NATIVE
  *
  * @return Number of descriptors output (number of segments in the packet)
  * @retval 0 on failure
@@ -1190,8 +1196,9 @@ uint32_t odp_packet_export(odp_packet_t pkt, odp_packet_buf_desc_t desc[], uint3
  *
  * Transfers the ownership of memory buffers from the application to an
  * external memory pool and forms a packet from them. Buffers become packet
- * segments in descriptor order, and packet data placement follows the
- * descriptors.
+ * segments in descriptor order. Packet data layout (packet length, number of
+ * segments, segment data placement, headroom and tailroom) is always defined
+ * by the descriptors.
  *
  * The memory buffers have the same layout as defined for the
  * odp_pool_ext_populate() function and must satisfy all the requirements
@@ -1199,11 +1206,11 @@ uint32_t odp_packet_export(odp_packet_t pkt, odp_packet_buf_desc_t desc[], uint3
  * bytes per buffer) must fit into the packet data area of each buffer. See
  * odp_pool_ext_param_t::import_export for additional requirements.
  *
- * Packet metadata, other than data length and layout related metadata,
- * is initialized to its default values. Application header, including
- * possible user area inside it, is preserved. If user area is not in
- * the application header, then its content is undefined and it may be
- * uninitialized. The user area init function is not called.
+ * Packet metadata, other than data layout and native metadata restored with
+ * ODP_PACKET_IMPORT_NATIVE, is initialized to its default values. Application
+ * header, including possible user area inside it, is preserved. If user area
+ * is not in the application header, then its content is undefined and it may
+ * be uninitialized. The user area init function is not called.
  *
  * After import, the memory areas reserved for ODP header and ODP trailer must
  * not be accessed until the buffer is exported or the pool is destroyed.
@@ -1213,10 +1220,31 @@ uint32_t odp_packet_export(odp_packet_t pkt, odp_packet_buf_desc_t desc[], uint3
  * may succeed. On failure, buffers stay owned by the application and are
  * not modified.
  *
+ * With ODP_PACKET_IMPORT_NATIVE, the following packet metadata (native
+ * metadata) are restored from the ODP header and trailer of the first buffer:
+ * - Parse results: layer offsets, protocol types, parse result flags
+ *   (including error flags) and checksum status (see odp_packet_parse_result())
+ * - Flow hash (odp_packet_flow_hash())
+ * - User flag (odp_packet_user_flag())
+ * - Classification mark (odp_packet_cls_mark())
+ *
+ * All other packet metadata are set as without the flag. For example, packet
+ * subtype is ODP_EVENT_PACKET_BASIC, so crypto and IPsec result packets become
+ * basic packets without operation results.
+ *
+ * The data layout and the buffers other than the first one may differ from
+ * those output by the export. Restored metadata are not adjusted to a changed
+ * data layout. Results are undefined if the first buffer is not from a native
+ * export from a compatible pool (see odp_pool_ext_param_t::import_export.native),
+ * or if its ODP header or ODP trailer has been modified since the export.
+ * A natively exported packet may be imported also without the flag. The call
+ * fails if the pool was not created with
+ * odp_pool_ext_param_t::import_export.native.enable set.
+ *
  * @param      pool     External memory packet pool
  * @param      desc     Buffer descriptors
  * @param      num      Number of descriptors
- * @param      flags    Import flags. Must be zero.
+ * @param      flags    Import flags: 0 or ODP_PACKET_IMPORT_NATIVE
  *
  * @return Packet handle
  * @retval ODP_PACKET_INVALID on failure

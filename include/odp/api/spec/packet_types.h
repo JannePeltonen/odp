@@ -481,6 +481,12 @@ typedef struct odp_packet_buf_desc_t {
 
 } odp_packet_buf_desc_t;
 
+/** Packet export flag: export native packet metadata (see odp_packet_export()) */
+#define ODP_PACKET_EXPORT_NATIVE 0x1
+
+/** Packet import flag: import native packet metadata (see odp_packet_import()) */
+#define ODP_PACKET_IMPORT_NATIVE 0x1
+
 /**
  * LSO options
  */
