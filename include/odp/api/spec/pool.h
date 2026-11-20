@@ -261,14 +261,34 @@ odp_pool_t odp_pool_ext_create(const char *name, const odp_pool_ext_param_t *par
  * Populate can be called multiple times to add memory buffers into the pool. Application must
  * populate the pool with the exact number of buffers specified in pool parameters. The pool is
  * ready to be used for allocations only after all populate calls have returned successfully.
- * Application marks the last populate call with ODP_POOL_POPULATE_DONE flag.
+ * Application marks the last populate call with ODP_POOL_POPULATE_DONE flag. When buffer import
+ * and export is enabled (odp_pool_ext_param_t::import_export), the total number of populated
+ * buffers may be zero.
  *
- * Depending on pool usage (and ODP implementation), the memory may need to be accessible by
- * HW accelerators. Application may use e.g. odp_shm_reserve() with ODP_SHM_HW_ACCESS flag to
- * ensure HW access. The memory area used for one pool, starting from (or before) the lowest
- * addressed buffer and extending to the end (or after) of the highest addressed buffer, must not
- * overlap with the memory area used for any other pool. Pool capabilities
- * (odp_pool_ext_capability_t) specify the minimum alignment of the memory area.
+ * After a successful populate call, application must not access the ODP header and ODP trailer
+ * areas of the populated buffers until the pool is destroyed or the buffer (or the packet it
+ * belongs to) is exported (odp_buffer_export(), odp_packet_export()).
+ *
+ * The pool memory area is the memory area specified in pool parameters
+ * (odp_pool_ext_param_t::mem_addr and mem_len) or, when not specified, the memory area starting
+ * from (or before) the lowest addressed buffer and extending to the end (or after) of the highest
+ * addressed buffer and rounded as required for alignment. Pool capabilities
+ * (odp_pool_ext_capability_t) specify the minimum alignment of the pool memory area.
+ *
+ * The pool memory area must remain mapped (readable and writable) until the pool is destroyed.
+ * ODP implementation will attempt to make the memory area accessible to HW accelerators as
+ * needed by the implementation. If that is not possible, pool creation or population fails.
+ * A pool memory area residing entirely inside a single shared memory block reserved with
+ * ODP_SHM_HW_ACCESS flag (odp_shm_reserve()) is expected to always work. Whether other memory
+ * (e.g. a memory area spanning multiple shared memory blocks) works is implementation specific.
+ *
+ * The memory areas used by different pools may overlap. This allows e.g. multiple pools to share
+ * the same backing memory and buffers to be moved between the pools with export and import (see
+ * odp_pool_ext_param_t::import_export). An implementation may not support all types of overlap,
+ * in which case pool creation or population fails.
+ *
+ * When no_page_cross capability is set, a buffer must not cross a page boundary of the memory
+ * it resides in (e.g. odp_shm_info_t::page_size).
  *
  * Pool type defines memory buffer layout and where the buffer pointer (buf[N]) points
  * in the layout. Pool capabilities specify requirements for buffer size, layout and

@@ -745,6 +745,31 @@ typedef struct odp_pool_ext_capability_t {
 	/** Supported statistics counters */
 	odp_pool_stats_opt_t stats;
 
+	/** Maximum value of mem_len parameter */
+	uint64_t max_mem_len;
+
+	/** Buffers must not cross page boundaries
+	 *
+	 *  When true, a buffer populated or imported into a pool must not
+	 *  cross a page boundary of the memory it resides in (e.g.
+	 *  odp_shm_info_t::page_size). When false, there is no such
+	 *  restriction.
+	 */
+	odp_bool_t no_page_cross;
+
+	/** Buffer import and export capabilities (see odp_pool_ext_param_t::import_export) */
+	struct {
+		/** Buffer import and export support
+		 *
+		 *  When false, other capabilities in this struct are zero.
+		 */
+		odp_bool_t supported;
+
+		/** Maximum value of import_export.max_num parameter */
+		uint32_t max_num;
+
+	} import_export;
+
 	/** Buffer pool capabilities  */
 	struct {
 		/** Maximum number of buffers */
@@ -757,8 +782,7 @@ typedef struct odp_pool_ext_capability_t {
 		 *
 		 *  Application must reserve this many bytes from the start of a buffer
 		 *  for ODP implementation usage. When the value is zero, ODP implementation does
-		 *  not need header space to be reserved for it. Application will not modify this
-		 *  memory area (after buffer populate call).
+		 *  not need header space to be reserved for it.
 		 */
 		uint32_t odp_header_size;
 
@@ -766,17 +790,15 @@ typedef struct odp_pool_ext_capability_t {
 		 *
 		 *  Application must reserve this many bytes from the end of a buffer
 		 *  for ODP implementation usage. When the value is zero, ODP implementation does
-		 *  not need trailer space to be reserved for it. Application will not modify this
-		 *  memory area (after buffer populate call).
+		 *  not need trailer space to be reserved for it.
 		 */
 		uint32_t odp_trailer_size;
 
 		/** Minimum buffer pool memory area alignment in bytes
 		 *
-		 *  The memory area used for a buffer pool, starting from (or before) the lowest
-		 *  addressed buffer and extending to the end (or after) of the highest addressed
-		 *  buffer, must have at least this (power of two) alignment. The value is 1 when
-		 *  there is no alignment requirement.
+		 *  The pool memory area (see odp_pool_ext_populate()) must have at least this
+		 *  (power of two) alignment. The value is 1 when there is no alignment
+		 *  requirement.
 		 */
 		uint32_t min_mem_align;
 
@@ -823,6 +845,9 @@ typedef struct odp_pool_ext_capability_t {
 		 */
 		odp_bool_t uarea_persistence;
 
+		/** User area can be in application header */
+		odp_bool_t uarea_in_app_header;
+
 	} buf;
 
 	/** Packet pool capabilities  */
@@ -837,8 +862,7 @@ typedef struct odp_pool_ext_capability_t {
 		 *
 		 *  Application must reserve this many bytes from the start of a packet buffer
 		 *  for ODP implementation usage. When the value is zero, ODP implementation does
-		 *  not need header space to be reserved for it. Application will not modify this
-		 *  memory area (after buffer populate call).
+		 *  not need header space to be reserved for it.
 		 */
 		uint32_t odp_header_size;
 
@@ -846,17 +870,15 @@ typedef struct odp_pool_ext_capability_t {
 		 *
 		 *  Application must reserve this many bytes from the end of a packet buffer
 		 *  for ODP implementation usage. When the value is zero, ODP implementation does
-		 *  not need trailer space to be reserved for it. Application will not modify this
-		 *  memory area (after buffer populate call).
+		 *  not need trailer space to be reserved for it.
 		 */
 		uint32_t odp_trailer_size;
 
 		/** Minimum packet pool memory area alignment in bytes
 		 *
-		 *  The memory area used for a packet pool, starting from (or before) the lowest
-		 *  addressed buffer and extending to the end (or after) of the highest addressed
-		 *  buffer, must have at least this (power of two) alignment. The value is 1 when
-		 *  there is no alignment requirement.
+		 *  The pool memory area (see odp_pool_ext_populate()) must have at least this
+		 *  (power of two) alignment. The value is 1 when there is no alignment
+		 *  requirement.
 		 */
 		uint32_t min_mem_align;
 
@@ -918,6 +940,9 @@ typedef struct odp_pool_ext_capability_t {
 		 *  (odp_pool_capability_t::uarea_persistence). */
 		odp_bool_t uarea_persistence;
 
+		/** User area can be in application header */
+		odp_bool_t uarea_in_app_header;
+
 	} pkt;
 
 } odp_pool_ext_capability_t;
@@ -962,12 +987,69 @@ typedef struct odp_pool_ext_param_t {
 	 */
 	odp_pool_stats_opt_t stats;
 
+	/** Pool memory area start address
+	 *
+	 *  Specifies the pool memory area together with mem_len. Ignored when
+	 *  mem_len is zero. Must be aligned to buf.min_mem_align or
+	 *  pkt.min_mem_align capability. See odp_pool_ext_populate() for pool
+	 *  memory area requirements. The default value is NULL.
+	 */
+	void *mem_addr;
+
+	/** Pool memory area length in bytes
+	 *
+	 *  When non-zero, all buffers populated or imported into the pool
+	 *  must reside entirely inside the memory area from mem_addr to
+	 *  mem_addr + mem_len. Zero means that the pool memory area is not
+	 *  specified, which is not allowed when import_export.enable is set.
+	 *  The maximum value is defined by max_mem_len capability.
+	 *  The default value is 0.
+	 */
+	uint64_t mem_len;
+
+	/**
+	 * Buffer import and export parameters
+	 *
+	 * Import (odp_buffer_import(), odp_packet_import()) transfers the
+	 * ownership of memory buffers from the application to the pool and
+	 * outputs allocated buffers or packets. Export (odp_buffer_export(),
+	 * odp_packet_export()) transfers the ownership of allocated buffers
+	 * or packets to the application. The pool owns all populated and
+	 * imported buffers that have not been exported, both allocated and
+	 * free.
+	 *
+	 * Import and export may be used after the pool population phase has
+	 * been completed (see odp_pool_ext_populate()). All buffers populated
+	 * or imported into the pool must reside entirely inside the pool
+	 * memory area (mem_addr, mem_len).
+	 */
+	struct {
+		/** Enable buffer import and export
+		 *
+		 *  Requires import_export.supported capability and a pool
+		 *  memory area (mem_addr, mem_len). When false, other
+		 *  parameters in this struct are ignored. The default
+		 *  value is false.
+		 */
+		odp_bool_t enable;
+
+		/** Maximum number of buffers owned by the pool at a time
+		 *
+		 *  Must be at least buf.num_buf or pkt.num_buf, and at most
+		 *  import_export.max_num capability. Import fails if the pool
+		 *  would then own more buffers than this.
+		 */
+		uint32_t max_num;
+
+	} import_export;
+
 	/** Parameters for buffer pools */
 	struct {
 		/** Number of buffers
 		 *
 		 *  The number of buffers application will populate into the pool.
 		 *  The maximum value is defined by pool capability buf.max_num_buf.
+		 *  May be zero when import_export.enable is set.
 		 */
 		uint32_t num_buf;
 
@@ -991,12 +1073,21 @@ typedef struct odp_pool_ext_param_t {
 
 		/** User area size
 		 *
-		 *  Per buffer user area size in bytes. As with normal pools, user area location
-		 *  is ODP implementation specific. Use zero if no user area is needed.
-		 *  The maximum value is defined by pool capability buf.max_uarea_size.
-		 *  The default value is 0.
+		 *  Per buffer user area size in bytes. As with normal pools, user area
+		 *  location is ODP implementation specific (unless uarea_in_app_header
+		 *  is set). Use zero if no user area is needed. The maximum value is
+		 *  defined by pool capability buf.max_uarea_size. The default value is 0.
 		 */
 		uint32_t uarea_size;
+
+		/** User area in application header
+		 *
+		 *  When true, the user area is located at the start of the application
+		 *  header and uarea_size must not exceed app_header_size. User area
+		 *  content is then preserved over buffer export and import. Requires
+		 *  buf.uarea_in_app_header capability. The default value is false.
+		 */
+		odp_bool_t uarea_in_app_header;
 
 	} buf;
 
@@ -1006,6 +1097,7 @@ typedef struct odp_pool_ext_param_t {
 		 *
 		 *  The number of packet buffers application will populate into the pool.
 		 *  The maximum value is defined by pool capability pkt.max_num_buf.
+		 *  May be zero when import_export.enable is set.
 		 */
 		uint32_t num_buf;
 
@@ -1029,12 +1121,22 @@ typedef struct odp_pool_ext_param_t {
 
 		/** User area size
 		 *
-		 *  Per packet user area size in bytes. As with normal pools, user area location
-		 *  is ODP implementation specific. Use zero if no user area is needed.
-		 *  The maximum value is defined by pool capability pkt.max_uarea_size.
-		 *  The default value is 0.
+		 *  Per packet user area size in bytes. As with normal pools, user area
+		 *  location is ODP implementation specific (unless uarea_in_app_header
+		 *  is set). Use zero if no user area is needed. The maximum value is
+		 *  defined by pool capability pkt.max_uarea_size. The default value is 0.
 		 */
 		uint32_t uarea_size;
+
+		/** User area in application header
+		 *
+		 *  When true, the user area of a packet is located at the start of the
+		 *  application header of its first packet buffer (segment) and
+		 *  uarea_size must not exceed app_header_size. User area content is
+		 *  then preserved over packet export and import. Requires
+		 *  pkt.uarea_in_app_header capability. The default value is false.
+		 */
+		odp_bool_t uarea_in_app_header;
 
 		/** Minimum headroom size
 		 *

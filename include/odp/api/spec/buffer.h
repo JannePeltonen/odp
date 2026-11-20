@@ -96,6 +96,76 @@ void *odp_buffer_addr(odp_buffer_t buf);
 odp_buffer_t odp_buffer_from_addr(odp_pool_t pool, void *addr);
 
 /**
+ * Import buffers to a pool
+ *
+ * Transfers the ownership of memory buffers from the application to an external
+ * memory buffer pool and outputs an allocated buffer for each. Buffer pointers
+ * point to the start of a buffer, as in odp_pool_ext_populate().
+ *
+ * The memory buffers have the same layout as defined for the
+ * odp_pool_ext_populate() function and must satisfy all the requirements
+ * of the buffers passed to odp_pool_ext_populate(). See
+ * odp_pool_ext_param_t::import_export for additional requirements.
+ *
+ * Buffer metadata is initialized to its default values. Application header,
+ * including possible user area inside it, and buffer data are preserved. If
+ * user area is not in the application header, then its content is undefined
+ * and it may be uninitialized. The user area init function is not called.
+ *
+ * After import, the memory areas reserved for ODP header and ODP trailer must
+ * not be accessed until the buffer is exported or the pool is destroyed.
+ *
+ * The call fails if the pool was not created with import_export enabled.
+ *
+ * Buffers that were not imported stay owned by the application and are not
+ * modified.
+ *
+ * @param      pool     External memory buffer pool
+ * @param      mem      Buffer pointers
+ * @param[out] buf      Buffer handle array for output
+ * @param      num      Number of buffers
+ *
+ * @return Number of buffers imported (0 ... num). Handles are output for
+ *         the first N buffers. The remaining buffers stay owned by the
+ *         application. A value less than 'num' indicates that more buffers
+ *         cannot be imported at the moment but a later retry may succeed.
+ * @retval <0 on failure
+ */
+int odp_buffer_import(odp_pool_t pool, void *mem[], odp_buffer_t buf[], int num);
+
+/**
+ * Export buffers from a pool
+ *
+ * Transfers the ownership of allocated buffers from an external memory buffer
+ * pool to the application and outputs a pointer to the start of each buffer,
+ * as in odp_pool_ext_populate(). After a successful export, the buffer handle
+ * must not be referenced anymore.
+ *
+ * The exported memory buffers are no longer associated with ODP and do not
+ * contain ODP header or trailer. The memory that used to hold ODP header and
+ * trailer contains undefined data and may be uninitialized. Application
+ * header, including possible user area inside it, and buffer data are
+ * preserved.
+ *
+ * The call fails if the pool of the first buffer was not created with
+ * import_export enabled. Export stops at the first buffer that is not from
+ * the same pool as the first buffer.
+ *
+ * Buffers that were not exported stay owned by the pool and are not modified.
+ * See odp_pool_ext_param_t::import_export for more details.
+ *
+ * @param      buf      Buffers
+ * @param[out] mem      Buffer pointer array for output
+ * @param      num      Number of buffers
+ *
+ * @return Number of buffers exported (0 ... num). Pointers are output for the
+ *         first N buffers. The remaining buffers stay owned by the pool they
+ *         belong to.
+ * @retval <0 on failure
+ */
+int odp_buffer_export(const odp_buffer_t buf[], void *mem[], int num);
+
+/**
  * Buffer maximum data size
  *
  * @param buf      Buffer handle

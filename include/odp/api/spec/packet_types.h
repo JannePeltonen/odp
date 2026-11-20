@@ -464,6 +464,24 @@ typedef struct odp_packet_parse_result_t {
 } odp_packet_parse_result_t;
 
 /**
+ * Packet memory buffer descriptor
+ *
+ * Describes a memory buffer and packet data placement in it.
+ * Used in packet export and import.
+ */
+typedef struct odp_packet_buf_desc_t {
+	/** Pointer to the start of the memory buffer */
+	void *buf;
+
+	/** Packet data offset in bytes from the start of the buffer */
+	uint32_t data_offset;
+
+	/** Packet data length in bytes */
+	uint32_t data_len;
+
+} odp_packet_buf_desc_t;
+
+/**
  * LSO options
  */
 typedef struct odp_packet_lso_opt_t {

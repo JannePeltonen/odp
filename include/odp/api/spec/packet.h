@@ -1153,6 +1153,77 @@ uint32_t odp_packet_disassemble(odp_packet_t pkt, odp_packet_buf_t pkt_buf[], ui
  */
 odp_packet_t odp_packet_reassemble(odp_pool_t pool, odp_packet_buf_t pkt_buf[], uint32_t num);
 
+/**
+ * Export a packet from a pool
+ *
+ * Transfers the ownership of all memory buffers of a packet from an external
+ * memory pool to the application and outputs a descriptor for each in segment
+ * order. After a successful call, the packet handle must not be referenced
+ * anymore.
+ *
+ * After a successful call, the returned memory buffers are no longer associated
+ * with ODP and do not contain ODP header or trailer. The memory that used to
+ * hold ODP header and trailer contains undefined data and may be uninitialized.
+ * Packet data and application header, including possible user area inside it,
+ * are preserved.
+ *
+ * The call fails if the packet references or is referenced by other packets,
+ * if the pool of the packet was not created with import_export enabled, or if
+ * 'num' is less than the number of segments in the packet.
+ *
+ * On failure, the packet is not modified.
+ * See odp_pool_ext_param_t::import_export for more details.
+ *
+ * @param      pkt      Packet
+ * @param[out] desc     Descriptor array for output
+ * @param      num      Number of elements in 'desc'
+ * @param      flags    Export flags. Must be zero.
+ *
+ * @return Number of descriptors output (number of segments in the packet)
+ * @retval 0 on failure
+ */
+uint32_t odp_packet_export(odp_packet_t pkt, odp_packet_buf_desc_t desc[], uint32_t num,
+			   uint32_t flags);
+
+/**
+ * Import a packet to a pool
+ *
+ * Transfers the ownership of memory buffers from the application to an
+ * external memory pool and forms a packet from them. Buffers become packet
+ * segments in descriptor order, and packet data placement follows the
+ * descriptors.
+ *
+ * The memory buffers have the same layout as defined for the
+ * odp_pool_ext_populate() function and must satisfy all the requirements
+ * of the buffers passed to odp_pool_ext_populate(). Packet data (1 or more
+ * bytes per buffer) must fit into the packet data area of each buffer. See
+ * odp_pool_ext_param_t::import_export for additional requirements.
+ *
+ * Packet metadata, other than data length and layout related metadata,
+ * is initialized to its default values. Application header, including
+ * possible user area inside it, is preserved. If user area is not in
+ * the application header, then its content is undefined and it may be
+ * uninitialized. The user area init function is not called.
+ *
+ * After import, the memory areas reserved for ODP header and ODP trailer must
+ * not be accessed until the buffer is exported or the pool is destroyed.
+ *
+ * The call fails if the pool was not created with import_export enabled.
+ * Import fails also if it is not possible at the moment. A later retry
+ * may succeed. On failure, buffers stay owned by the application and are
+ * not modified.
+ *
+ * @param      pool     External memory packet pool
+ * @param      desc     Buffer descriptors
+ * @param      num      Number of descriptors
+ * @param      flags    Import flags. Must be zero.
+ *
+ * @return Packet handle
+ * @retval ODP_PACKET_INVALID on failure
+ */
+odp_packet_t odp_packet_import(odp_pool_t pool, const odp_packet_buf_desc_t desc[],
+			       uint32_t num, uint32_t flags);
+
 /*
  *
  * References

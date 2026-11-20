@@ -254,6 +254,10 @@ odp_shm_t odp_shm_lookup(const char *name);
  * the calling instance is affected. The exported block may be freed only
  * after all other instances have stopped accessing the block.
  *
+ * When the block was reserved with ODP_SHM_HW_ACCESS flag, the block is
+ * accessible by HW accelerators also in the calling instance. The call fails
+ * if this cannot be ensured.
+ *
  * @param remote_name  Name of the block, in the remote ODP instance
  * @param odp_inst     Remote ODP instance, as returned by odp_init_global()
  * @param local_name   Name given to the block, in the local ODP instance
